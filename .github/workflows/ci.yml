@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate conformance vectors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.x"
+      - name: Install hash-pinned conformance validator
+        run: |
+          python3 -m venv "$RUNNER_TEMP/radis-validator"
+          "$RUNNER_TEMP/radis-validator/bin/python" -m pip install --require-hashes -r conformance/requirements.txt
+          echo "$RUNNER_TEMP/radis-validator/bin" >> "$GITHUB_PATH"
+
+      - name: every JSON file parses
+        run: |
+          set -eu
+          fail=0
+          while IFS= read -r -d '' f; do
+            if ! python3 -m json.tool "$f" > /dev/null; then
+              echo "INVALID JSON: $f"
+              fail=1
+            fi
+          done < <(find . -name '*.json' -print0)
+          exit "$fail"
+
+      - name: emission, parsing and behavioral vectors match their schemas
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+          import sys
+
+          from jsonschema import Draft202012Validator
+
+          fail = False
+
+
+          def check(schema_path, data_paths):
+              global fail
+              schema = json.load(open(schema_path))
+              validator = Draft202012Validator(schema)
+              for path in data_paths:
+                  data = json.load(open(path))
+                  errors = list(validator.iter_errors(data))
+                  status = "FAIL" if errors else "ok  "
+                  print(status, path, errors[0].message if errors else "")
+                  if errors:
+                      fail = True
+
+
+          check(
+              "conformance/schema/emission-suite.schema.json",
+              [
+                  "conformance/emission-cache-control.json",
+                  "conformance/emission-cache-groups.json",
+                  "conformance/emission-vendor.json",
+              ],
+          )
+          check(
+              "conformance/schema/parsing-suite.schema.json",
+              ["conformance/parsing-groups.json"],
+          )
+          check(
+              "conformance/behavior/schema.json",
+              sorted(glob.glob("conformance/behavior/bhv-*.json")),
+          )
+
+          sys.exit(1 if fail else 0)
+          PY
+
+      # The integrity gate: schema validity for every suite and scenario,
+      # cross-file id uniqueness, suite-prefix and file-name conventions,
+      # vendor-only fields, and the published §8.5 artifact-set digest.
+      # This is the spec repo — the integrity gate belongs here most of all.
+      - name: conformance/validate.py
+        run: python3 conformance/validate.py --spec-readme
+
+  dependency-review:
+    name: dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
