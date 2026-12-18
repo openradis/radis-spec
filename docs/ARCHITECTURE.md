@@ -806,14 +806,14 @@ against a population of demand that does not exist yet.
   addition. Found while surveying provider behavior for external bridge
   work; recorded here so it is not lost.
 
-- **Reproducible binaries, checksums, and provenance attestation.** v0.1
-  is source-only: the three library crates publish to crates.io and the
-  binaries are built from source by whoever runs them. No release
-  artifacts, checksums, SBOM, or signed provenance are produced, and the
-  supply-chain claims are correspondingly modest — the honest posture for
-  a project that distributes no binaries. **Trigger:** a decision to
-  distribute prebuilt binaries or container images, at which point the
-  attestation work becomes a prerequisite rather than an addition.
+- **Independent build verification.** The [0.1.0 installation guide](https://openradis.org/install.html)
+  covers the three Rust libraries and `radis-check` on crates.io, the signed
+  Debian archive, standalone packages and the native Linux x86-64 checker
+  on npm and PyPI. The [release files](https://github.com/openradis/radis-check/releases/tag/v0.1.0)
+  include project-signed checksums and a signed statement identifying the
+  source revisions, toolchain and binaries. PyPI records a publication
+  attestation for the wheel. An independent rebuild of the Rust binaries
+  and a machine-readable software bill of materials remain future work.
 
 ### 7.3 Investigated and rejected on evidence
 
